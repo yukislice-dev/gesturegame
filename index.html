@@ -39,8 +39,21 @@
   .primary:hover:not(:disabled) { background: #edf7a9; }
   .secondary { background: #22483d; color: var(--paper); border-color: #66877a; }
   .secondary:hover:not(:disabled) { background: #31594d; }
-  .reset { color: #e0eee6; background: transparent; border-color: #66877a; }
-  .reset:hover { background: #22483d; }
+  .reset { color: #36200e; background: #ffbb73; border-color: #ffbb73; }
+  .reset:hover { background: #ffd099; }
+  .reset-dialog {
+    width: min(28rem, calc(100% - 2rem));
+    padding: clamp(1.25rem, 4vmin, 2rem);
+    border: 1px solid #66877a;
+    border-radius: 20px;
+    background: var(--deep);
+    color: var(--paper);
+    box-shadow: 0 18px 64px #071e18a0;
+  }
+  .reset-dialog::backdrop { background: #081711b8; }
+  .reset-dialog h2 { margin: 0 0 .55rem; font-size: clamp(1.2rem, 4.5vw, 1.5rem); }
+  .reset-dialog p { margin: 0; line-height: 1.6; }
+  .reset-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.4rem; }
   .center {
     min-height: 100svh;
     display: grid;
@@ -186,13 +199,23 @@
       <p class="score">正解数 <output id="score" aria-label="正解数">0問</output></p>
       <button class="primary" id="next" type="button">次のカードへ</button>
       <button class="secondary" id="pass" type="button">パス</button>
-      <button class="reset" id="reset" type="button">カードをリセット</button>
+      <button class="reset" id="reset" type="button" aria-haspopup="dialog">カードをリセット</button>
     </div>
   </section>
   <section class="center" id="complete" hidden>
     <h1 id="final-score">30問正解！</h1>
     <button class="primary" id="again" type="button">もう一度</button>
   </section>
+  <dialog class="reset-dialog" id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
+    <form method="dialog">
+      <h2 id="reset-title">本当にリセットしますか？</h2>
+      <p id="reset-description">正解数が0問に戻り、カードを最初から引き直します。</p>
+      <div class="reset-actions">
+        <button class="secondary" value="cancel" autofocus>キャンセル</button>
+        <button class="reset" value="reset">リセットする</button>
+      </div>
+    </form>
+  </dialog>
   <p class="sr-only" id="status" role="status"></p>
 </main>
 <script>
@@ -280,6 +303,7 @@ const draw = get("draw");
 const next = get("next");
 const pass = get("pass");
 const reset = get("reset");
+const resetDialog = get("reset-dialog");
 const again = get("again");
 const score = get("score");
 const startScore = get("start-score");
@@ -313,7 +337,7 @@ function showCard(index) {
   next.disabled = false;
   pass.disabled = false;
   status.textContent = "";
-  next.focus();
+  if (!resetDialog.open) next.focus();
 }
 
 function resetGame() {
@@ -364,7 +388,13 @@ pass.addEventListener("click", () => {
   }
 });
 
-reset.addEventListener("click", resetGame);
+reset.addEventListener("click", () => {
+  resetDialog.returnValue = "";
+  resetDialog.showModal();
+});
+resetDialog.addEventListener("close", () => {
+  if (resetDialog.returnValue === "reset") resetGame();
+});
 again.addEventListener("click", resetGame);
 </script>
 </body>
