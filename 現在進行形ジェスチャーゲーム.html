@@ -93,6 +93,17 @@
     overflow-wrap: anywhere;
   }
   .controls { display: grid; gap: 12px; width: 100%; }
+  .score {
+    margin: 0 0 6px;
+    text-align: center;
+    font-size: clamp(1rem, 2.5vmin, 1.25rem);
+    font-weight: 750;
+  }
+  .score output {
+    color: var(--accent);
+    font-size: clamp(1.8rem, 5vmin, 2.75rem);
+    font-variant-numeric: tabular-nums;
+  }
   .controls button { font-size: clamp(1rem, 2.8vmin, 1.45rem); }
   .controls .reset { font-size: 1rem; margin-top: 16px; }
   .shuffle {
@@ -142,8 +153,9 @@
   }
   @media (max-width: 660px) and (orientation: portrait) {
     .game { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 12px; }
-    .card, .shuffle { width: min(100%, calc(100svh - 2 * var(--pad) - var(--footer) - 130px)); }
+    .card, .shuffle { width: min(100%, calc(100svh - 2 * var(--pad) - var(--footer) - 184px)); }
     .controls { grid-template-columns: 1.45fr 1fr; gap: 8px; }
+    .controls .score { grid-column: 1 / -1; margin: 0; }
     .controls .reset { grid-column: 1 / -1; margin-top: 0; min-height: 44px; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -156,6 +168,7 @@
 <body>
 <main>
   <section class="center" id="start">
+    <p class="score" id="start-score" hidden></p>
     <button class="primary" id="draw" type="button">カードを引く</button>
   </section>
   <section class="game" id="game" aria-label="ジェスチャーゲーム" hidden>
@@ -170,13 +183,14 @@
       </div>
     </div>
     <div class="controls" aria-label="カードの操作">
+      <p class="score">正解数 <output id="score" aria-label="正解数">0問</output></p>
       <button class="primary" id="next" type="button">次のカードへ</button>
       <button class="secondary" id="pass" type="button">パス</button>
       <button class="reset" id="reset" type="button">カードをリセット</button>
     </div>
   </section>
   <section class="center" id="complete" hidden>
-    <h1>30枚すべてクリア！</h1>
+    <h1 id="final-score">30問正解！</h1>
     <button class="primary" id="again" type="button">もう一度</button>
   </section>
   <p class="sr-only" id="status" role="status"></p>
@@ -244,7 +258,13 @@ function createDeck(total, random = Math.random) {
     return next;
   }
   reset();
-  return { reset, draw, accept, pass };
+  return {
+    reset, draw, accept, pass,
+    get correctCount() {
+      // The active card only counts after it is accepted.
+      return total - remaining.length - (current === null ? 0 : 1);
+    },
+  };
 }
 
 const deck = createDeck(cards.length);
@@ -261,6 +281,9 @@ const next = get("next");
 const pass = get("pass");
 const reset = get("reset");
 const again = get("again");
+const score = get("score");
+const startScore = get("start-score");
+const finalScore = get("final-score");
 const status = get("status");
 
 let phase = "start";
@@ -271,6 +294,8 @@ function showStart(message = "") {
   start.hidden = false;
   game.hidden = true;
   complete.hidden = true;
+  startScore.hidden = deck.correctCount === 0;
+  startScore.textContent = `正解数 ${deck.correctCount}問`;
   status.textContent = message;
   draw.focus();
 }
@@ -297,6 +322,7 @@ function resetGame() {
     shuffleTimer = null;
   }
   deck.reset();
+  score.value = "0問";
   showStart("カードをリセットしました。");
 }
 
@@ -306,8 +332,11 @@ draw.addEventListener("click", () => {
 
 next.addEventListener("click", () => {
   if (phase !== "card") return;
-  if (!deck.accept()) {
+  const hasNext = deck.accept();
+  score.value = `${deck.correctCount}問`;
+  if (!hasNext) {
     phase = "complete";
+    finalScore.textContent = `${deck.correctCount}問正解！`;
     game.hidden = true;
     complete.hidden = false;
     again.focus();
